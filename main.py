@@ -28,6 +28,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 app = FastAPI()
+TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
 @app.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED, tags = ["auth"])
 def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
@@ -77,11 +78,11 @@ def login_page():
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-@app.get("/me")
-def read_me(
+
+def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
-):
+) -> Users:
     if credentials is None:
         raise HTTPException(status_code=401, detail="Login required.")
 
@@ -104,12 +105,21 @@ def read_me(
     if user is None:
         raise HTTPException(status_code=401, detail="User not found.")
 
-    return {"username": user.username}
+    return user
+
+@app.get("/me")
+def get_current_user_info(current_user: Users = Depends(get_current_user)):
+    return {"id": current_user.id, "username": current_user.username, "email": current_user.email}
+@app.get("/calculation-history", response_class = FileResponse)
+def calculation_history_page():
+    return FileResponse(TEMPLATES_DIR / "calculation_history.html", media_type="text/html")
+@app.get("/modify-calculation-history", response_class = FileResponse)
+def modify_calculation_history_page():
+    return FileResponse(TEMPLATES_DIR / "modify_calculation_history.html", media_type="text/html")
 "Browse calculations"
 @app.get("/calculations", response_model=list[CalculationRead], status_code=status.HTTP_200_OK, tags=["calculations"])
-def list_calculations(db: Session = Depends(get_db)):
-    calculations = db.execute(select(Calculator)).scalars().all()
-    return calculations
+def list_calculations(db: Session = Depends(get_db), current_user: Users = Depends(get_current_user)):
+    query = db.query(Calculator).filter(Calculator.user_id == current_user.id)
 "Retrieve a specific calculation by ID"
 @app.get("/calculations/{id}", response_model=CalculationRead, status_code=status.HTTP_200_OK, tags=["calculations"])
 def get_calculation(id: int, db: Session = Depends(get_db)):
@@ -160,7 +170,7 @@ def delete_calculations(id: int, db: Session = Depends(get_db)):
 def health_check():
     return {"status": "healthy"}
 # Setup templates directory
-templates = Jinja2Templates(directory="templates")
+templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 # Pydantic model for request data
 class OperationRequest(BaseModel):
