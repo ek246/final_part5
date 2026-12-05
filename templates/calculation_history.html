@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Calculation History</title>
+    </head>
+    <body>
+        <main>
+            <h1>Calculation History</h1>
+            <p><a href="/login">Login</a></p>
+            <p id="history-status"  role="status"></p>
+            <h2>Saved Calculations </h2>
+            <ul id="list of calculations"></ul>
+            <section id="calculation-details" hidden>
+                <h2>Calculation Details</h2>
+                <p id="calculation summary"></p>
+            </section>
+        </main>
+        <script>
+            const listofCalculations = document.querySelector("#list of calculations");
+            const statusMessage = document.querySelector("#history-status");
+            const calculationDetails = document.querySelector("#calculation-details");
+            const summary = document.querySelector("#calculation summary");
+
+            async function fetchCalculations() {
+                const token = localStorage.getItem("access_token");
+                if (!token) {
+                   throw new Error("Please login to see your calculations.");
+                }
+
+                const response = await fetch("/calculations", {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                });
+
+                if (response.status === 401)
+                {
+                    throw new Error("Please login to see your calculations.");
+                }
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.message || "Failed to fetch calculations.");
+                }
+                return data;
+
+            }
+            async function readCalculation(path){
+                details.hidden = true;
+                statusMessage.textContent = "";
+                try {
+                    const calculation = await fetchCalculationDetails('/calculations/${id}');
+                    const { type, a, b, result } = calculation;
+                    summary.textContent = 'Calculation #${id}: ${type} of ${a} and ${b} is ${result}.';
+                    details.hidden = false;
+                } catch (error) {
+                    statusMessage.textContent = error.message;
+                }
+            }
+
+            async function browseCalculations() {
+                try {
+                    const calculations = await fetchCalculations("/calculations");
+                    listofCalculations.innerHTML = "";
+                    calculations.forEach(calculation => {
+                        const listItem = document.createElement("li");
+                        listItem.textContent = `Calculation #${calculation.id}: ${calculation.type} of ${calculation.a} and ${calculation.b}`;
+                        const viewButton = document.createElement("button");
+                        viewButton.type = "button";
+                        viewButton.textContent = "View Details";
+                        listItem.addEventListener("click", () => readCalculation(calculation.id));
+                        listItem.append(" ", viewButton);
+                        listofCalculations.appendChild(listItem);
+                        if (calculations.length === 0) {
+                            listofCalculations.textContent = "No calculations found.";
+                        }
+                    });
+                } catch (error) {
+                    statusMessage.textContent = error.message;
+                }
+
+            }
+            browseCalculations();
+        </script>
+    </body>
+
+</html>

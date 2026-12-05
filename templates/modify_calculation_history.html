@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+     <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Modify Calculation History</title>
+    </head>
+    <style>
+        body {font: 1rem system-ui, sans-serif; margin: 2rem auto; max-width:48rem; padding: 0 1rem;}
+        nav, .fields, .actions {display: flex; flex-wrap: wrap; gap: 1rem; }
+        label {display: grid; gap: .25rem;}
+        input, select, button {font: inherit; padding: .4rem;}
+        input {width: 8rem;}
+        fieldset {border: 1px solid #cec5c5; padding: 1rem; }
+        .actions {margin-top: 1rem;}
+        table {border-collapse: collapse; width: 100%;}
+        th, td {padding: .5rem; text-align: left; border-bottom: 1px solid #ddd;}
+        #message {min-height: 1.5em;}
+     
+    </style>
+    <body>
+        <nav aria-label="Main">
+            <a href="/calculation-history">Calculation History </a>
+            <a href="/login">Login</a>
+        </nav>
+        <main>
+            <h1>Modify Calculation History</h1>
+            <p id="message" role="status"></p>
+
+            <form id="calculation-form">
+                <fieldset id ="fields" disabled>
+                    <legend id ="form-title"> New Calculation</legend> 
+                    <div class ="fields">
+                         <label>First Number<input name="a" type="number" step="any" required></label>
+                         <label>Second Number<input name="b" type="number" step="any" required></label>
+                         <label>Operation
+                            <select name ="type" required>
+                                <option value ="add">Add</option>
+                                <option value ="subtract">Subtract</option>
+                                <option value ="multiply">Multiply</option>
+                                <option value ="divide">Divide</option>
+                            </select>
+                         </label>
+                    </div>
+                    <div class ="actions">
+                        <button id ="save" type ="submit">Save</button>
+                        <button id ="cancel" type ="button" hidden>Cancel edit</button>
+                    </div>
+                </fieldset>
+            </form>
+
+            <section id ="details" hidden>
+                <h2>Calculation Details</h2>
+                <p id="summary"></p>
+                <button id="edit" type="button">Edit</button>
+                <button id="delete" type="button">Delete</button>
+            </section>
+
+                <section aria-labelledby="saved-title">
+                    <h2 id="saved-title">Saved Calculations</h2>
+                    <p id ="empty">No saved calculations.</p>
+
+                    <table id ="history" hidden>
+                        <thead>
+                            <tr>
+                                <th scope="col">ID</th>
+                                <th scope="col">Calculation</th>
+                                <th scope="col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+             </section>       
+        </main>
+        <script>
+            const form = document.querySelector("#calculation-form");
+            const fields = document.querySelector("#fields");
+            const message = document.querySelector("#message");
+            const details = document.querySelector("#details");
+            const historyTable = document.querySelector("#history");
+            const calculations =  new Map();
+            const symbols = {
+                add: "+",
+                subtract: "-",
+                multiply: "*",
+                divide: "/"
+            };
+        let selected = null;
+        let editing = false;
+        let busy = false;
+        let signedIn = false;
+
+        async function requestCalculation(path ="", method = "GET", data) {
+            const token = localStorage.getItem("access_token");
+            const headers = token ? { Authorization: `Bearer ${token}` } : {};
+            if (data) headers["Content-Type"] = "application/json";
+
+            const response = await fetch(path, {
+                method,
+                headers,
+                body: data ? JSON.stringify(data) : undefined
+            });
+            if (response.status === 401) {
+                signedIn = false;
+                calculations.clear();
+                renderHistory();
+                showDetails(null);
+                resetForm();
+                throw new Error("Please login to see your calculations.");
+            }
+            if (response.status === 204) return;
+            
+            const body = await response.json().catch(() => null);
+            if (!response.ok) {
+                throw new Error(body?.message || "Request failed.");
+        }
+        return body;
+        }
+        async function run(action) {
+            if (busy) return;
+
+            busy = true;
+            message.textContent = "";
+            fields.disabled = true;
+            try {
+                await action();
+            } catch (error) {
+                message.textContent = error instanceof TypeError ? "Network error. Please check your connection." : error.message;                
+            } finally {
+                busy = false;
+                fields.disabled = false;
+            }
+
+            function equationString(item) {
+                return `${item.a} ${symbols[item.type]} ${item.b} = ${item.result}`;
+            }
+
+            function showDetails(item) {
+                selected = item;
+                details.hidden = !item;
+                document.querySelector("#summary").textContent = item ? `Calculation #${item.id}: ${equationString(item)}` : "";
+            }
+            
+            function resetForm() {
+                editing = false;
+                form.reset();
+                document.querySelector("#form-title").textContent = "New Calculation";
+                document.querySelector("#cancel").hidden = true;
+            }
+            
+            function renderHistory() {
+                const tbody = historyTable.querySelector("tbody");
+                tbody.innerHTML = "";
+                if (calculations.size === 0) {
+                    historyTable.hidden = true;
+                    document.querySelector("#empty").hidden = false;
+                    return;
+                }
+                historyTable.hidden = false;
+                document.querySelector("#empty").hidden = true;
+
+                for (const item of calculations.values()) {
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td>${item.id}</td>
+                        <td>${equationString(item)}</td>
+                        <td>
+                            <button data-id="${item.id}" class="view">View</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                }
+            }
+
+            form.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                const formData = new FormData(form);
+                const data = Object.fromEntries(formData.entries());
+                data.a = parseFloat(data.a);
+                data.b = parseFloat(data.b);
+
+                if (editing && selected) {
+                    await requestCalculation(`/calculations/${selected.id}`, "PUT", data);
+                    calculations.set(selected.id, { ...selected, ...data });
+                    message.textContent = `Calculation #${selected.id} updated.`;
+                } else {
+                    const newItem = await requestCalculation("/calculations", "POST", data);
+                    calculations.set(newItem.id, newItem);
+                    message.textContent = `Calculation #${newItem.id} created.`;
+                }
+                renderHistory();
+                resetForm();
+            });
+
+            document.querySelector("#edit").addEventListener("click", () => {
+                if (!selected) return;
+                editing = true;
+                form.a.value = selected.a;
+                form.b.value = selected.b;
+                form.type.value = selected.type;
+                document.querySelector("#form-title").textContent = `Edit Calculation #${selected.id}`;
+                document.querySelector("#cancel").hidden = false;
+            });
+
+            document.querySelector("#cancel").addEventListener("click", () => {
+                resetForm();
+            });
+
+            document.querySelector("#delete").addEventListener("click", async () => {
+                if (!selected) return;
+                await requestCalculation(`/calculations/${selected.id}`, "DELETE");
+                calculations.delete(selected.id);
+                message.textContent = `Calculation #${selected.id} deleted.`;
+                renderHistory();
+                showDetails(null);
+            });
+           
+            run(async () => {
+                const items = await requestCalculation("/calculations");
+                for (const item of items) {
+                    calculations.set(item.id, item);
+                }
+                renderHistory();
+            })
+        }
+        </script>
+    </body>
+</html>
