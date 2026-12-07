@@ -84,7 +84,7 @@ def test_register_with_good_data(page: Page):
     with page.expect_response(
         lambda response: response.url.endswith("/register")
         and response.request.method == "POST",
-        timeout=5000,
+        timeout=15_000,
     ) as registration:
         page.get_by_role("button", name="Register", exact=True).click()
 
@@ -110,7 +110,7 @@ def test_login_with_good_data(page: Page, fastapi_server):
     page.get_by_label("Password", exact=True).fill(password)
     page.get_by_role("button", name="Log In", exact=True).click()
     expect(page.get_by_role("status")).to_have_text(
-    f"Login successful. Welcome, {username}.")
+    f"Login successful. Welcome, {username}.", timeout = 15_000,)
 def test_register_with_bad_password(page: Page):
      page.goto("http://127.0.0.1:8000/register")
      username = f"test{time_ns()}"

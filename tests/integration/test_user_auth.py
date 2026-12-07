@@ -1,16 +1,16 @@
 from app.models.users import Users
-import pytest
+
 
 from app.schemas.userSchema import UserCreate, UserRead
 
-def save_password_hash(db_session):
+def test_save_password_hash(db_session):
     origin_password = "my_password"
     hashed_password = Users.hash_password(origin_password)
     user = Users(id=1, username="JDoe", email="jdoe@example.com", password_hash=hashed_password)
 
     db_session.add(user)
     db_session.commit()
-    db_session.expunge_all(user)  # Detach the user instance from the session
+    db_session.expunge(user)  # Detach the user instance from the session
 
     saved_user = db_session.query(Users).filter_by(username="JDoe").first()
     assert saved_user is not None

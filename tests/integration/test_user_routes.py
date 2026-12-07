@@ -32,6 +32,9 @@ def test_login_user(client, db_session, monkeypatch):
     db_session.commit()
     response = client.post("/login", json=user_data)
     assert response.status_code == 200, response.text
+    login_data = response.json()
+    assert login_data["access_token"]
+    assert login_data["token_type"] == "bearer"
     logged_in_user = db_session.scalars(select(Users).where(Users.email == user_data["email"])).first()
     assert logged_in_user is not None
     assert logged_in_user.verify_password(user_data["password"])  # Ensure password verification works

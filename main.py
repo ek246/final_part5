@@ -117,25 +117,54 @@ def calculation_history_page():
 def modify_calculation_history_page():
     return FileResponse(TEMPLATES_DIR / "modify_calculation_history.html", media_type="text/html")
 "Browse calculations"
-@app.get("/calculations", response_model=list[CalculationRead], status_code=status.HTTP_200_OK, tags=["calculations"])
-def list_calculations(db: Session = Depends(get_db), current_user: Users = Depends(get_current_user)):
-    query = db.query(Calculator).filter(Calculator.user_id == current_user.id)
+@app.get(
+    "/calculations",
+    response_model=list[CalculationRead],
+    status_code=status.HTTP_200_OK,
+    tags=["calculations"],
+)
+def list_calculations(
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    query = select(Calculator).where(Calculator.user_id == current_user.id)
+    return db.execute(query).scalars().all()
 "Retrieve a specific calculation by ID"
 @app.get("/calculations/{id}", response_model=CalculationRead, status_code=status.HTTP_200_OK, tags=["calculations"])
-def get_calculation(id: int, db: Session = Depends(get_db)):
-    calculation = db.get(Calculator, id)
+def get_calculation(id: int,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),):
+    query = select(Calculator).where(
+    Calculator.id == id,
+    Calculator.user_id == current_user.id,
+    )
+    calculation = db.execute(query).scalar_one_or_none()
+
     if calculation is None:
-        raise HTTPException(status_code=404, detail="This calculation does not exist")
+        raise HTTPException(
+            status_code=404,
+            detail="This calculation does not exist",
+        )
+
     return calculation
 "Update a specific calculation by ID"
 @app.put("/calculations/{id}", response_model=CalculationRead, status_code=status.HTTP_200_OK, tags=["calculations"])
-def update_calculation(id: int, calculation_data: CalculationCreate, db:
-                       Session = Depends(get_db)):
-    operation = db.get(Calculator, id)
+def update_calculation(id: int, calculation_data: CalculationCreate, db: Session = Depends(get_db), current_user: Users = Depends(get_current_user),):
+    query = select(Calculator).where(
+        Calculator.id == id,
+        Calculator.user_id == current_user.id,
+    )
+    operation = db.execute(query).scalar_one_or_none()
+
     if operation is None:
         raise HTTPException(status_code=404, detail="This calculation does not exist")
-    new_data = CalculatorFactory.create(user_id=operation.user_id, type=calculation_data.type,
-                                        a=calculation_data.a, b=calculation_data.b)
+
+    new_data = CalculatorFactory.create(
+        user_id=operation.user_id,
+        type=calculation_data.type,
+        a=calculation_data.a,
+        b=calculation_data.b,
+    )
     operation.a = new_data.a
     operation.b = new_data.b
     operation.type = new_data.type
@@ -145,25 +174,36 @@ def update_calculation(id: int, calculation_data: CalculationCreate, db:
     db.refresh(operation)
     return operation
 "Add a new calculation"
-@app.post("/calculations", response_model=CalculationRead, status_code=status.HTTP_201_CREATED, tags=["calculations"])
-def create_calculation(calculation_data: CalculationAdd, db: Session = Depends(get_db)):
-    if db.get(Users, calculation_data.user_id) is None:
-        raise HTTPException(status_code=404, detail="User not found")
-    new_calculation = CalculatorFactory.create(user_id=calculation_data.user_id, type=calculation_data.type,
-                                               a=calculation_data.a, b=calculation_data.b)
-    db.add(new_calculation)
+@app.post("/calculations", response_model=CalculationRead, status_code=201)
+def create_calculation(
+    calculation_data: CalculationCreate,
+    current_user: Users = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    calculation = CalculatorFactory.create(
+        user_id=current_user.id,
+        type=calculation_data.type,
+        a=calculation_data.a,
+        b=calculation_data.b,
+    )
+    db.add(calculation)
     db.commit()
-    db.refresh(new_calculation)
-    return new_calculation
+    db.refresh(calculation)
+    return calculation
 "Delete a calculation by ID"
 @app.delete("/calculations/{id}", status_code=status.HTTP_204_NO_CONTENT, tags=["calculations"])
-def delete_calculations(id: int, db: Session = Depends(get_db)):
-    calculation = db.get(Calculator, id)
+def delete_calculations(id: int, db: Session = Depends(get_db),  current_user: Users = Depends(get_current_user),):
+    query = select(Calculator).where(
+        Calculator.id == id,
+        Calculator.user_id == current_user.id,
+    )
+    calculation = db.execute(query).scalar_one_or_none()
+
     if calculation is None:
         raise HTTPException(status_code=404, detail="This calculation does not exist")
+
     db.delete(calculation)
     db.commit()
-    return {"detail": "Calculation deleted successfully."}
     
 
 @app.get("/health")

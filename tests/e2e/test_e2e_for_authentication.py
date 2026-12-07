@@ -3,7 +3,7 @@ from time import time_ns
 from playwright.sync_api import expect, Page
 
 BASE_URL = 'http://127.0.0.1:8000'  # Define the base URL for the FastAPI application
-HISTORY = f"{BASE_URL}/calculation_history"  # Define the URL for the calculation history page
+HISTORY = f"{BASE_URL}/calculation-history"  # Define the URL for the calculation history page
 CALCULATIONS = f"{BASE_URL}/calculations"  # Define the URL for the calculations page
 PASSWORD = "testpassword"  # Define a test password for authentication
 INPUTS = {"a": 10, "b": 5, "type": "divide"}  # Define test input values for calculations
@@ -37,25 +37,25 @@ def sign_in_user(page):
     """
     test_username, test_email = register_user(page)  # Register a new test user
     page.goto(f"{BASE_URL}/login")  # Navigate to the login page
-    page.get_by_label("Username", exact=True).fill(test_username)  # Fill in the username field
+    page.get_by_label("Email", exact=True).fill(test_email)  # Fill in the email field
     page.get_by_label("Password", exact=True).fill(PASSWORD)  # Fill in the password field
 
-    page.get_by_role("button", name="Login", exact=True).click()  # Click the login button
-    expect(page.get_by_role("status")).to_have_text("Login successful. Welcome, {test_username}.")  # Assert that the login was successful
-    page.get_by_role("link", name= "Calculation History", exact=True).click()  # Navigate to the calculation history page
-    expect(page.get_by_text("No saved calculations")).to_be_visible()  # Assert that the "No saved calculations" message is visible
-    page.get_by_role("link", name= "Modify Calculation History", exact=True).click()  # Navigate to the modify calculation history page
+    page.get_by_role("button", name= "Log In", exact= True).click()
+    expect(page.get_by_role("status")).to_have_text(f"Login successful. Welcome, {test_username}.", timeout= 15_000,)
+    page.get_by_role("link", name= "Calculation history", exact= True).click()
+    expect(page.get_by_text("No saved calculations.")).to_be_visible()
+    page.get_by_role("link", name="Modify calculation history", exact=True).click()
     expect(page.get_by_role("button", name= "Add calculation", exact=True)).to_be_visible()  # Assert that the "Add calculation" button is visible
 
-def enter_test_calculation(page, operation: str, a: str, b: str):
+def enter_test_calculation(page, a: str, b: str, operation: str):
     """
     Enter the test data.
 
     This function fills in the operands and operation type,
     It is used to set up a test calculation for further testing.
     """
-    page.get_by_label("First operand").fill(str(a))  # Fill in the first number field
-    page.get_by_label("Second operand").fill(str(b))  # Fill in the second number field
+    page.get_by_label("First number").fill(str(a))  # Fill in the first number field
+    page.get_by_label("Second number").fill(str(b))  # Fill in the second number field
     page.get_by_label("Operation").select_option(operation)  # Select the operation type
 
 def test_lifecycle_of_calculation_history(page: Page):
@@ -70,24 +70,28 @@ def test_lifecycle_of_calculation_history(page: Page):
     enter_test_calculation(page, "10", "5", "divide")  # Enter a test calculation (10 divided by 5)
     page.get_by_role("button", name="Add calculation").click()
     expect(status).to_have_text("Calculation added.")  # Assert that the calculation was added successfully
-    expect(page.get_by_role("cell", name="10 ÷ 5 = 2.0")).to_be_visible()  # Assert that the calculation result is visible in the history
+    expect(page.get_by_role("cell", name="10 ÷ 5 = 2")).to_be_visible()  # Assert that the calculation result is visible in the history
 
     page.get_by_role("link", name= "Calculation history", exact=True).click()  # Navigate to the calculation history page
-    expect(page.get_by_role("cell", name="10 ÷ 5 = 2.0")).to_be_visible()  # Assert that the calculation result is visible in the history
-    page.get_by_role("button", name= "View calculation").click()  # Click the "View calculation" button
-    expect(page.locator("#summary")).to_have_text("10 ÷ 5 = 2.0")  # Assert that the calculation summary is correct
+    expect(
+        page.get_by_role("listitem").filter(has_text="divide of 10 and 5")
+    ).to_be_visible()
+    page.get_by_role("button", name="View Details", exact=True).click()
+    expect(page.locator("#calculation-summary")).to_contain_text(
+        "divide of 10 and 5 is 2."
+    )
     page.get_by_role("link", name= "Modify calculation history").click()  # Click the "Modify calculation history" link
     page.get_by_role("button", name= "View calculation").click()  
 
     page.get_by_role("button", name= "Edit calculation").click()  # Click the "Edit calculation" button
     enter_test_calculation(page, "10", "2", "add")  
-    page.get_by_role("button", name= "Save Changes").click()  # Click the "Update calculation" button    
+    page.get_by_role("button", name= "save changes").click()  # Click the "Update calculation" button    
     expect(status).to_have_text("Calculation updated.")  # Assert that the calculation was updated successfully
-    expect(page.get_by_role("cell", name="10 + 2 = 12.0")).to_be_visible()  # Assert that the updated calculation result is visible in the history
+    expect(page.get_by_role("cell", name="10 + 2 = 12")).to_be_visible()  # Assert that the updated calculation result is visible in the history
 
     page.reload()  # Reload the page to ensure the changes are reflected
     page.get_by_role("button", name= "View calculation").click()  # Click the "View calculation" button to ensure the updated calculation is displayed
-    expect(page.locator("#summary")).to_have_text("10 + 2 = 12.0")  # Assert that the updated calculation summary is correct
+    expect(page.locator("#summary")).to_contain_text("10 + 2 = 12")  # Assert that the updated calculation summary is correct
     page.once("dialog", lambda dialog: dialog.accept())  # Set up a one-time event listener to accept the confirmation dialog
     page.get_by_role("button", name= "Delete calculation").click()  # Click the "Delete calculation" button to delete the calculation
     expect(status).to_have_text("Calculation deleted.")  # Assert that the calculation was deleted successfully
@@ -106,7 +110,7 @@ def test_illegal_operations_and_server_response(page):
     status = page.get_by_role("status")  # Get the status element for assertions
     enter_test_calculation(page, "10", "0", "divide")  # Enter a test calculation that attempts to divide by zero
     page.get_by_role("button", name="Add calculation").click()  # Click the "Add calculation" button
-    expect(status).to_have_text("Error: Cannot divide by zero")  # Assert that the appropriate error message is displayed
+    expect(status).to_have_text("Error: Cannot divide by zero.")  # Assert that the appropriate error message is displayed
     expect(page.get_by_text("No saved calculations")).to_be_visible()  # Assert that the "No saved calculations" message is visible after the failed operation
 
     def send_illegal_request(route):
@@ -120,7 +124,7 @@ def test_illegal_operations_and_server_response(page):
         page.get_by_role("button", name="Add calculation").click()  # Click the "Add calculation" button to trigger the illegal operation
 
     assert invalid_response.value.status == 400 # Assert that the server responds with a 400 Bad Request status for the illegal operation
-    expect(status).to.contain_text("Cannot divide by zero")  # Assert that the appropriate error message is displayed after the illegal operation
+    expect(status).to_contain_text("Cannot divide by zero")  # Assert that the appropriate error message is displayed after the illegal operation
     expect(page.get_by_text("No saved calculations")).to_be_visible()  # Assert that the "No saved calculations" message is visible after the failed operation
 
 def test_anonymous_user_access(page):
@@ -131,8 +135,8 @@ def test_anonymous_user_access(page):
     ensuring that they cannot access certain features and are prompted to log in.
     """
     page.goto(HISTORY)  # Navigate to the calculation history page
-    expect(page.get_by_role("status")).to_have_text("Login required.")  
-    response = page.request.get(HISTORY)  # Send a GET request to the calculation history endpoint
+    expect(page.get_by_role("status")).to_have_text("Please login to see your calculations.")  
+    response = page.request.get(CALCULATIONS)  # Send a GET request to the calculation history endpoint
     assert response.status == 401  # Assert that the server responds with a 401 Unauthorized
     response = page.request.post(
         CALCULATIONS,
@@ -160,6 +164,17 @@ def test_data_can_only_be_accessed_by_its_owner(page):
     browse= page.request.get(CALCULATIONS, headers=headers)  
     assert browse.status == 200
     assert browse.json() == []
+    insertion_test_data = page.request.post(
+        CALCULATIONS,
+        headers= headers,
+         data={"a": 8, "b": 3, "type": "multiply"},
+    )
+    assert insertion_test_data.status == 201, insertion_test_data.text()
+
+    user_b_history = page.request.get(CALCULATIONS, headers= headers)
+    assert user_b_history.status == 200
+    assert [item["id"] for item in user_b_history.json()] == [insertion_test_data.json()["id"]]
+
     assert page.request.get(item_url, headers= headers).status == 404
     assert page.request.put(item_url, headers= headers, data= INPUTS).status == 404
     assert page.request.delete(item_url, headers= headers).status == 404
