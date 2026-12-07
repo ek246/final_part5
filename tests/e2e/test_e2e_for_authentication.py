@@ -135,7 +135,7 @@ def test_anonymous_user_access(page):
     ensuring that they cannot access certain features and are prompted to log in.
     """
     page.goto(HISTORY)  # Navigate to the calculation history page
-    expect(page.get_by_role("status")).to_have_text("Please login to see your calculations.")  
+    expect(page.get_by_role("status")).to_have_text("Please login to see or modify your calculations.")  
     response = page.request.get(CALCULATIONS)  # Send a GET request to the calculation history endpoint
     assert response.status == 401  # Assert that the server responds with a 401 Unauthorized
     response = page.request.post(
