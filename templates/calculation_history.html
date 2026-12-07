@@ -27,7 +27,7 @@ const summary = document.querySelector("#calculation-summary");
 async function fetchCalculations(path) {
     const token = localStorage.getItem("access_token");
     if (!token) {
-        throw new Error("Please login to see your calculations.");
+        throw new Error("Please login to see or modify your calculations.");
     }
 
     const response = await fetch(path, {
