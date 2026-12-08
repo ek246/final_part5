@@ -1,6 +1,20 @@
 # 📎 Quick Links
 
 https://hub.docker.com/repository/docker/edocidss22/final_part4/general
+## Run the application locally
+
+From the project folder containing `main.py` and `docker-compose.yml`, run:
+
+```bash
+source venv/bin/activate
+docker compose up -d db
+export DATABASE_URL="postgresql://postgres:postgres@localhost:5432/fastapi_db"
+export JWT_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+python -m app.database_init
+python -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+Keep the terminal open. Open the [login page](http://127.0.0.1:8000/login). If you need an account, [register](http://127.0.0.1:8000/register) first. After logging in, select **Calculation history** to browse or view saved calculations. Select **Modify calculation history** to add, edit, or delete them.
 ## Testing
 Run Docker and open Bash in the project folder that has 'main' and 'docker-compose.yml'.
 ## Setting up for the first time
@@ -44,5 +58,4 @@ The Playwright fixture starts and stops FastAPI on port `8000` and supplies a te
 documentation folder containing screenshots is included. It contains:
 
 - Collection of screenshots of successful GitHub Actions, Playwright E2E Tests and Frontend application tests:
-[Collection of required screenshots](documentation/Module_13_screenshots.docx)
-[Failed login screenshot](documentation/Failed_login.png)
+[Collection of required screenshots](documentation/Module_14_screenshots.docx)
