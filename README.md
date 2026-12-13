@@ -1,6 +1,6 @@
 # 📎 Quick Links
 
-https://hub.docker.com/repository/docker/edocidss22/final_part4/general
+https://hub.docker.com/repository/docker/edocidss22/final_part5/general
 ## Run the application locally
 
 From the project folder containing `main.py` and `docker-compose.yml`, run:
